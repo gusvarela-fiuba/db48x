@@ -1,0 +1,30 @@
+HILBERT 3 = Rational{BigInt}[1 1//2 1//3; 1//2 1//3 1//4; 1//3 1//4 1//5]
+det HILBERT 4 = 1//6048000
+inv HILBERT 3 = Rational{BigInt}[9 -36 30; -36 192 -180; 30 -180 180]
+VANDERMONDE [1 2 3 4] = Rational{BigInt}[1 1 1 1; 1 2 4 8; 1 3 9 27; 1 4 16 64]
+det VANDERMONDE [2 3 5 7] = 240//1
+VANDERMONDE [1 2 3 4] \ [6 11 18 27] = Rational{BigInt}[3, 2, 1, 0]
+== [[1 2][3 4]]
+det  = -2//1
+poly = Rational{BigInt}[1, -5, -2]   (highest degree first)
+inv  = Rational{BigInt}[-2 1; 3//2 -1//2]
+max |coef(BigFloat eigenvalues) - exact coef| = 8.636168555094445e-77
+== [[2 1 0][1 3 1][0 1 4]]
+det  = 18//1
+poly = Rational{BigInt}[1, -9, 24, -18]   (highest degree first)
+inv  = Rational{BigInt}[11//18 -2//9 1//18; -2//9 4//9 -1//9; 1//18 -1//9 5//18]
+max |coef(BigFloat eigenvalues) - exact coef| = 5.527147875260445e-76
+== [[1 2][2 4]] (singular)
+det  = 0//1
+poly = Rational{BigInt}[1, -5, 0]   (highest degree first)
+max |coef(BigFloat eigenvalues) - exact coef| = 0.0
+== HILBERT 4
+det  = 1//6048000
+poly = Rational{BigInt}[1, -176//105, 3341//12600, -41//23625, 1//6048000]   (highest degree first)
+inv  = Rational{BigInt}[16 -120 240 -140; -120 1200 -2700 1680; 240 -2700 6480 -4200; -140 1680 -4200 2800]
+max |coef(BigFloat eigenvalues) - exact coef| = 1.727233711018889e-77
+== 5x5 integer
+det  = 11526//1
+poly = Rational{BigInt}[1, -30, 377, -2453, 8223, -11526]   (highest degree first)
+inv  = Rational{BigInt}[1157//5763 679//5763 -83//5763 20//5763 -416//5763; -105//3842 649//3842 147//3842 -64//1921 -27//3842; -73//11526 -1049//11526 1639//11526 358//5763 91//11526; -203//5763 -154//5763 -100//5763 649//5763 332//5763; 571//11526 -163//11526 -31//11526 -274//5763 1025//11526]
+max |coef(BigFloat eigenvalues) - exact coef| = 1.4177107364598958e-73
