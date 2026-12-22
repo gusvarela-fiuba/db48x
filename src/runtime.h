@@ -769,7 +769,7 @@ struct runtime
     //   Remove count entries at depth base from the top
     // ------------------------------------------------------------------------
 
-    bool push_at(uint base, object_p obj);
+    bool push_at(uint base, gcp<const object> obj);
     // ------------------------------------------------------------------------
     //   Insert one object at depth base from the top
     // ------------------------------------------------------------------------
@@ -1258,7 +1258,7 @@ struct stack_buffer
 
     bool      push(object_p obj);
     bool      drop(size_t n = 1);
-    bool      grow(size_t n, object_p obj = nullptr);
+    bool      grow(size_t n, gcp<const object> obj = nullptr);
 
 private:
     size_t         base;

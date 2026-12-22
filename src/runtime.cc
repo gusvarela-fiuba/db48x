@@ -1378,7 +1378,7 @@ bool runtime::drop_at(uint base, uint count)
 }
 
 
-bool runtime::push_at(uint base, object_p obj)
+bool runtime::push_at(uint base, object_g obj)
 // ----------------------------------------------------------------------------
 //   Insert one object at depth base from the top
 // ----------------------------------------------------------------------------
@@ -1388,6 +1388,8 @@ bool runtime::push_at(uint base, object_p obj)
     ASSERT((obj->type() < object::NUM_IDS ||
             object::object_error(obj->type(), obj)) &&
            "Invalid type pushed");
+
+    // This may cause garbage collection, hence the need to adjust
     if (available(sizeof(void *)) < sizeof(void *))
         return false;
     Stack--;
@@ -1503,7 +1505,7 @@ bool stack_buffer::drop(size_t n)
 }
 
 
-bool stack_buffer::grow(size_t n, object_p obj)
+bool stack_buffer::grow(size_t n, object_g obj)
 // ----------------------------------------------------------------------------
 //   Grow the buffer by pushing n copies of obj
 // ----------------------------------------------------------------------------
