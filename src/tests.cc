@@ -11113,6 +11113,17 @@ void tests::multivariate_calculus()
     step("Derivative of an equation")
         .test(CLEAR, "'X=Y^2' 'Y' ∂", ENTER)
         .expect("'0=2·Y'");
+    step("Gradient with constant terms that rules do not simplify")
+        .test(CLEAR, "'(5-3)^3/(3-X)' [X] DERIV", ENTER)
+        .want("[ '8÷(X²-6·X+9)' ]")
+        .test(CLEAR, "'1/((X/2)*2^2)' [X] DERIV", ENTER)
+        .want("[ '-2÷(4·X²)' ]");
+    step("Gradient with constant terms that have different units")
+        .test(CLEAR, "'5-(LN(3)+ACOS(1/2))*X^2' [X] DERIV", ENTER)
+        .want("[ '-((ln 3+cos⁻¹(¹/₂))·(2·X))' ]");
+    step("Second derivative with constant terms that have different units")
+        .test(CLEAR, "'(LN(3)+ACOS(1/2))/X' [X] LAPL", ENTER)
+        .expect("'(-((-ln 3-cos⁻¹(¹/₂))·(2·X)))÷X↑4'");
     step("Gradient of an unknown derivative")
         .test(CLEAR, "'IP(X)' [X Y] DERIV", ENTER)
         .error("Unknown derivative");

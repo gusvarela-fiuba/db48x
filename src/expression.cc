@@ -5202,6 +5202,35 @@ static expression_p replace_symbol(expression_r expr,
 }
 
 
+static bool simplification_failed()
+// ----------------------------------------------------------------------------
+//   Check if we can ignore an error from rules that only simplify a result
+// ----------------------------------------------------------------------------
+//   The rewrite rules can fail on constant terms in a valid expression, e.g.
+//   `Too many rewrites` for (5-3)^3, or `Inconsistent units` for ln 3+acos(1/2)
+//   when the angle has a unit. The result is still correct when not simplified
+{
+    if (program::interrupted())
+        return false;
+    rt.clear_error();
+    return true;
+}
+
+
+static algebraic_p applied(object::id op, algebraic_r x)
+// ----------------------------------------------------------------------------
+//   Negate or square, keeping the operation as is if this can't be simplified
+// ----------------------------------------------------------------------------
+{
+    if (!x)
+        return nullptr;
+    algebraic_g result = op == object::ID_neg ? neg::run(x) : sq::run(x);
+    if (!result && simplification_failed())
+        result = expression::make(op, x);
+    return result;
+}
+
+
 static algebraic_p normalized(algebraic_r x)
 // ----------------------------------------------------------------------------
 //   Merge like terms, returning a plain object rather than e.g. '0'
@@ -5212,16 +5241,16 @@ static algebraic_p normalized(algebraic_r x)
         return x;
     // Primitives have factors like inv(2), which would be left alone below
     expr = expr->rewrites(inv(A), k1/A);
-    if (!expr)
-        return nullptr;
-    if (expression_p merged = collect_like_terms(expr))
-        expr = merged;
-    if (rt.error())
-        return nullptr;
+    if (expr)
+        if (expression_p merged = collect_like_terms(expr))
+            expr = merged;
     // Show x/y rather than x*y⁻¹, which is what merging terms leaves
-    expr = expr->rewrites(X*inv(Y), X/Y,
-                          inv(X)*Y, Y/X);
-    return expr ? plain(expr) : nullptr;
+    if (expr && !rt.error())
+        expr = expr->rewrites(X*inv(Y), X/Y,
+                              inv(X)*Y, Y/X);
+    if (!expr || rt.error())
+        return simplification_failed() ? +x : nullptr;
+    return plain(expr);
 }
 
 
@@ -5287,14 +5316,21 @@ static algebraic_p structural_derivative(expression_r expr, symbol_r sym)
         switch (ty)
         {
         case object::ID_add:            return dl + dr;
-        case object::ID_subtract:       return dl - dr;
+        case object::ID_subtract:
+            if (dl->is_zero(false))
+                return applied(object::ID_neg, dr);
+            return dl - dr;
         case object::ID_TestEQ:         return expression::make(ty, dl, dr);
         case object::ID_multiply:       return dl * y + algebraic_g(scaled(x, dr));
         default:                        break;
         }
         if (!r->depends_on(sym))
             return dl / y;
-        dl = dl * y - x * dr;
+        x = x * dr;
+        if (dl->is_zero(false))
+            dl = applied(object::ID_neg, x);
+        else
+            dl = dl * y - x;
         if (r->outermost_operator()->type() == object::ID_sqrt)
         {
             r = function_argument(r);
@@ -5302,7 +5338,7 @@ static algebraic_p structural_derivative(expression_r expr, symbol_r sym)
         }
         else
         {
-            y = sq::run(y);
+            y = applied(object::ID_sq, y);
         }
         return dl / y;
 
@@ -5326,7 +5362,7 @@ static algebraic_p structural_derivative(expression_r expr, symbol_r sym)
     case object::ID_neg:
         l = function_argument(expr);
         dl = l ? structural_derivative(l, sym) : nullptr;
-        return dl ? algebraic_p(-dl) : nullptr;
+        return applied(object::ID_neg, dl);
 
     default:
         // Differentiate a function relative to its argument, then chain rule
@@ -5458,7 +5494,12 @@ static bool split_ratio(expression_r expr, algebraic_g &num, algebraic_g &den)
                 rn = rn * ld;
                 den = ld * rd;
             }
-            num = ty == object::ID_add ? ln + rn : ln - rn;
+            if (ty == object::ID_add)
+                num = ln + rn;
+            else if (ln && ln->is_zero(false))
+                num = applied(object::ID_neg, rn);
+            else
+                num = ln - rn;
         }
         break;
 
@@ -5466,7 +5507,7 @@ static bool split_ratio(expression_r expr, algebraic_g &num, algebraic_g &den)
         l = function_argument(expr);
         if (!l || !split_ratio(l, num, den))
             return false;
-        num = -num;
+        num = applied(object::ID_neg, num);
         break;
 
     case object::ID_inv:
@@ -5545,7 +5586,10 @@ static bool is_identically_zero(algebraic_r x)
     {
         expression_g expr = expression::get(+num);
         if (!expr || !split_ratio(expr, num, den))
+        {
+            simplification_failed();
             return false;
+        }
         num = normalized(num);
         if (num && num->is_zero(false))
             return true;
