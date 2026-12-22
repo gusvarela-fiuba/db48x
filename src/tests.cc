@@ -11136,6 +11136,15 @@ void tests::multivariate_calculus()
         .test(CLEAR, "['x^2' 3 'Y'] DERVX", ENTER)
         .want("[ '2·x' 0 0 ]");
 
+    step("Commands from the calculation menu")
+        .test(CLEAR, EXIT, RSHIFT, KEY7, LSHIFT, F2)
+        .test("'X^2+2*X*Y'", ENTER, "[X Y]", ENTER, LSHIFT, F6)
+        .expect("2");
+    step("Derivative key while editing an expression")
+        .test(CLEAR, "'", NOSHIFT, F3).editor("'∂")
+        .test(CLEAR, "'", NOSHIFT, F4).editor("'DerivX()")
+        .test(CLEAR, EXIT);
+
     step("Jacobian")
         .test(CLEAR, "['X*Y' 'X^2+Y'] [X Y] JACOBIAN", ENTER)
         .want("[[ Y X ] [ '2·X' 1 ]]");
@@ -11210,7 +11219,7 @@ void tests::multivariate_calculus()
         .test(CLEAR, "['Y*COS(X*Y)' 'X*COS(X*Y)'] [X Y] POTENTIAL", ENTER)
         .expect("'sin(X·Y)'")
         .test(CLEAR, "['1/Y' '-X/Y^2'] [X Y] POTENTIAL", ENTER)
-        .expect("'X·Y⁻¹'");
+        .expect("'X÷Y'");
     step("Potential of a field that is not a gradient")
         .test(CLEAR, "[Y '-X'] [X Y] POTENTIAL", ENTER)
         .error("Bad argument value");

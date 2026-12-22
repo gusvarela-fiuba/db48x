@@ -920,7 +920,7 @@ MENU(CalculationMenu,
 // ----------------------------------------------------------------------------
      "LName",           ID_LName,
      "XVars",           ID_XVars,
-     "Deriv",           ID_Derivative,
+     "∂",               ID_Derivative,
      "DerivX",          ID_DerivX,
      "IBF",             ID_Unimplemented,
      "IntVX",           ID_Unimplemented,

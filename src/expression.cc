@@ -5218,7 +5218,10 @@ static algebraic_p normalized(algebraic_r x)
         expr = merged;
     if (rt.error())
         return nullptr;
-    return plain(expr);
+    // Show x/y rather than x*y⁻¹, which is what merging terms leaves
+    expr = expr->rewrites(X*inv(Y), X/Y,
+                          inv(X)*Y, Y/X);
+    return expr ? plain(expr) : nullptr;
 }
 
 

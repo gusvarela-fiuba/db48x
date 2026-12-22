@@ -173,7 +173,7 @@ Access: [SymbolicMenu](#symbolicmenu) 🟨 F2
 |:--:|:--:|:--:|:--:|:--:|:--:|
 | [Div](#divergence) | [Curl](#curl) | [Potent](#potential) | [VPotent](#vectorpotential) | \[[Symb](#symbolicmenu)\] |   |
 | _Limit_ | _Serie_ | _Taylor_ | [Jacob](#jacobian) | [Hess](#hessian) | [Lapl](#laplacian) |
-| [LName](#listexpressionnames) | [XVars](#expressionvariables) | [Deriv](#derivative) | [DerivX](#derivx) | _IBF_ | _IntVX_ |
+| [LName](#listexpressionnames) | [XVars](#expressionvariables) | [∂](#derivative) | [DerivX](#derivx) | _IBF_ | _IntVX_ |
 
 ### CircularMenu
 

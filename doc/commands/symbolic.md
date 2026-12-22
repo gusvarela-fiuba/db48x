@@ -192,13 +192,14 @@ its derivative.
 
 If the expression is a vector or matrix, all its elements are differentiated. If
 the variable is a list or vector of variables, the result is the gradient, as a
-list or vector respectively, like for the `DERIV` command on HP calculators:
+list or vector respectively.
 
-`Expr` `Var` ▶ `∂Expr/∂Var`
-`Expr` [ `Var₁` … `Varₙ` ] ▶ [ `∂Expr/∂Var₁` … `∂Expr/∂Varₙ` ]
+`expr` `var` ▶ `result`
+
+`expr` `[ vars ]` ▶ `[ gradient ]`
 
 ```rpl
-'2*X^2*Y+3*Y^2*Z+Z*X' [ X Y Z ] Deriv
+'2*X^2*Y+3*Y^2*Z+Z*X' [ X Y Z ] ∂
 @ Expecting [ '4·X·Y+Z' '2·X²+6·Y·Z' 'X+3·Y²' ]
 ```
 
@@ -216,10 +217,9 @@ The derivative of an equation is an equation:
 ## DerivX
 
 Compute the derivative with respect to the current algebra variable, which is `x`
-unless it was changed using `StoreAlgebraVariable`. This corresponds to the
-`DERVX` command on HP calculators.
+unless it was changed using `StoreAlgebraVariable`.
 
-`Expr` ▶ `∂Expr/∂x`
+`expr` ▶ `result`
 
 ```rpl
 'x^3+2*x' DerivX
@@ -233,7 +233,7 @@ Compute the Jacobian matrix of a vector of expressions, with one row for each
 expression and one column for each variable. In a least-squares adjustment, this
 is the design matrix.
 
-[ `F₁` … `Fₘ` ] [ `X₁` … `Xₙ` ] ▶ `Matrix`
+`[ exprs ]` `[ vars ]` ▶ `[[ matrix ]]`
 
 ```rpl
 [ 'X*Y' 'X^2+Y' ] [ X Y ] Jacobian {} +
@@ -244,10 +244,9 @@ is the design matrix.
 ## Hessian
 
 Compute the matrix of the second derivatives of an expression, and also return
-the gradient and the vector of variables. This corresponds to the `HESS` command
-on HP calculators.
+the gradient and the vector of variables.
 
-`Expr` [ `X₁` … `Xₙ` ] ▶ `Hessian` `Gradient` [ `X₁` … `Xₙ` ]
+`expr` `[ vars ]` ▶ `[[ matrix ]]` `[ gradient ]` `[ vars ]`
 
 The critical points of the expression are where the gradient is zero. The Hessian
 matrix at that point can tell if this is a minimum or a maximum.
@@ -261,10 +260,9 @@ matrix at that point can tell if this is a minimum or a maximum.
 ## Laplacian
 
 Compute the Laplacian of an expression, i.e. the sum of the second derivatives in
-each of the given variables. This corresponds to the `LAPL` command on HP
-calculators.
+each of the given variables.
 
-`Expr` [ `X₁` … `Xₙ` ] ▶ `∂²Expr/∂X₁² + … + ∂²Expr/∂Xₙ²`
+`expr` `[ vars ]` ▶ `result`
 
 ```rpl
 '1/√(X^2+Y^2+Z^2)' [ X Y Z ] Laplacian
@@ -275,10 +273,9 @@ calculators.
 ## Divergence
 
 Compute the divergence of a vector field, i.e. the sum of the derivatives of each
-component in the matching variable. This corresponds to the `DIV` command on HP
-calculators.
+component in the matching variable.
 
-[ `F₁` … `Fₙ` ] [ `X₁` … `Xₙ` ] ▶ `∂F₁/∂X₁ + … + ∂Fₙ/∂Xₙ`
+`[ field ]` `[ vars ]` ▶ `result`
 
 ```rpl
 [ 'X*Y' 'X^2+Y^2+Z^2' 'Y*Z' ] [ X Y Z ] Divergence
@@ -291,7 +288,7 @@ calculators.
 Compute the curl, or rotational, of a vector field in space. Both arguments must
 have three elements.
 
-[ `F₁` `F₂` `F₃` ] [ `X` `Y` `Z` ] ▶ `Vector`
+`[ field ]` `[ x y z ]` ▶ `[ curl ]`
 
 ```rpl
 [ 'sin Z' 'X+Y' 'Z^2' ] [ X Y Z ] Curl
@@ -303,7 +300,7 @@ have three elements.
 
 Find an expression that has the given vector field as its gradient.
 
-[ `F₁` … `Fₙ` ] [ `X₁` … `Xₙ` ] ▶ `Expr`
+`[ field ]` `[ vars ]` ▶ `expr`
 
 If the field is not a gradient, for example because its curl is not zero, the
 command generates a `Bad argument value` error. The same error is generated when
@@ -319,10 +316,9 @@ primitive`.
 
 ## VectorPotential
 
-Find a vector field that has the given vector field in space as its curl. This
-corresponds to the `VPOTENTIAL` command on HP calculators.
+Find a vector field that has the given vector field in space as its curl.
 
-[ `F₁` `F₂` `F₃` ] [ `X` `Y` `Z` ] ▶ `Vector`
+`[ field ]` `[ x y z ]` ▶ `[ potential ]`
 
 Many vector fields have the same curl. Like on HP calculators, the result is the
 one where the first component is zero. If the divergence of the field is not zero,
