@@ -190,6 +190,149 @@ first. DB48X matches the actual behaviour of the HP50G and not the documented
 one. To get the documented behaviour, evaluate the expression prior to computing
 its derivative.
 
+If the expression is a vector or matrix, all its elements are differentiated. If
+the variable is a list or vector of variables, the result is the gradient, as a
+list or vector respectively, like for the `DERIV` command on HP calculators:
+
+`Expr` `Var` ▶ `∂Expr/∂Var`
+`Expr` [ `Var₁` … `Varₙ` ] ▶ [ `∂Expr/∂Var₁` … `∂Expr/∂Varₙ` ]
+
+```rpl
+'2*X^2*Y+3*Y^2*Z+Z*X' [ X Y Z ] Deriv
+@ Expecting [ '4·X·Y+Z' '2·X²+6·Y·Z' 'X+3·Y²' ]
+```
+
+The gradient of a vector has one row for each variable, which is the transpose of
+the matrix returned by `Jacobian`.
+
+The derivative of an equation is an equation:
+
+```rpl
+'Y=X^2' 'X' ∂
+@ Expecting '0=2·X'
+```
+
+
+## DerivX
+
+Compute the derivative with respect to the current algebra variable, which is `x`
+unless it was changed using `StoreAlgebraVariable`. This corresponds to the
+`DERVX` command on HP calculators.
+
+`Expr` ▶ `∂Expr/∂x`
+
+```rpl
+'x^3+2*x' DerivX
+@ Expecting '3·x²+2'
+```
+
+
+## Jacobian
+
+Compute the Jacobian matrix of a vector of expressions, with one row for each
+expression and one column for each variable. In a least-squares adjustment, this
+is the design matrix.
+
+[ `F₁` … `Fₘ` ] [ `X₁` … `Xₙ` ] ▶ `Matrix`
+
+```rpl
+[ 'X*Y' 'X^2+Y' ] [ X Y ] Jacobian {} +
+@ Expecting { [[ Y X ] [ '2·X' 1 ]] }
+```
+
+
+## Hessian
+
+Compute the matrix of the second derivatives of an expression, and also return
+the gradient and the vector of variables. This corresponds to the `HESS` command
+on HP calculators.
+
+`Expr` [ `X₁` … `Xₙ` ] ▶ `Hessian` `Gradient` [ `X₁` … `Xₙ` ]
+
+The critical points of the expression are where the gradient is zero. The Hessian
+matrix at that point can tell if this is a minimum or a maximum.
+
+```rpl
+'X^4+X*Y+Y^3' [ X Y ] Hessian 3 →List
+@ Expecting { [[ '12·X²' 1 ] [ 1 '6·Y' ]] [ '4·X³+Y' 'X+3·Y²' ] [ X Y ] }
+```
+
+
+## Laplacian
+
+Compute the Laplacian of an expression, i.e. the sum of the second derivatives in
+each of the given variables. This corresponds to the `LAPL` command on HP
+calculators.
+
+`Expr` [ `X₁` … `Xₙ` ] ▶ `∂²Expr/∂X₁² + … + ∂²Expr/∂Xₙ²`
+
+```rpl
+'1/√(X^2+Y^2+Z^2)' [ X Y Z ] Laplacian
+@ Expecting 0
+```
+
+
+## Divergence
+
+Compute the divergence of a vector field, i.e. the sum of the derivatives of each
+component in the matching variable. This corresponds to the `DIV` command on HP
+calculators.
+
+[ `F₁` … `Fₙ` ] [ `X₁` … `Xₙ` ] ▶ `∂F₁/∂X₁ + … + ∂Fₙ/∂Xₙ`
+
+```rpl
+[ 'X*Y' 'X^2+Y^2+Z^2' 'Y*Z' ] [ X Y Z ] Divergence
+@ Expecting '4·Y'
+```
+
+
+## Curl
+
+Compute the curl, or rotational, of a vector field in space. Both arguments must
+have three elements.
+
+[ `F₁` `F₂` `F₃` ] [ `X` `Y` `Z` ] ▶ `Vector`
+
+```rpl
+[ 'sin Z' 'X+Y' 'Z^2' ] [ X Y Z ] Curl
+@ Expecting [ 0 'cos Z' 1 ]
+```
+
+
+## Potential
+
+Find an expression that has the given vector field as its gradient.
+
+[ `F₁` … `Fₙ` ] [ `X₁` … `Xₙ` ] ▶ `Expr`
+
+If the field is not a gradient, for example because its curl is not zero, the
+command generates a `Bad argument value` error. The same error is generated when
+the simplifications are not sufficient to prove that the field is a gradient. If
+one of the components cannot be integrated by `Primitive`, the error is `Unknown
+primitive`.
+
+```rpl
+[ '2*X*Y+Z' 'X^2+6*Y*Z' '3*Y^2+X' ] [ X Y Z ] Potential
+@ Expecting 'X²·Y+X·Z+3·Y²·Z'
+```
+
+
+## VectorPotential
+
+Find a vector field that has the given vector field in space as its curl. This
+corresponds to the `VPOTENTIAL` command on HP calculators.
+
+[ `F₁` `F₂` `F₃` ] [ `X` `Y` `Z` ] ▶ `Vector`
+
+Many vector fields have the same curl. Like on HP calculators, the result is the
+one where the first component is zero. If the divergence of the field is not zero,
+there is no solution, and the command generates a `Bad argument value` error.
+
+```rpl
+[ 1 0 X ] [ X Y Z ] VectorPotential
+@ Expecting [ 0 '¹/₂·X²' Y ]
+```
+
 
 ## AutoSimplify
 

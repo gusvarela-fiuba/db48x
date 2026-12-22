@@ -157,6 +157,7 @@ TESTS(simplify,         "Auto-simplification of expressions");
 TESTS(rewrites,         "Equation rewrite engine");
 TESTS(symbolic,         "Symbolic operations");
 TESTS(derivative,       "Symbolic differentiation");
+TESTS(multivar,         "Derivatives and potentials in several variables");
 TESTS(primitive,        "Symbolic integration (primitive)");
 TESTS(tagged,           "Tagged objects");
 TESTS(catalog,          "Catalog of commands");
@@ -290,6 +291,7 @@ int tests::run(uint onlyCurrent)
         rewrite_engine();
         symbolic_operations();
         symbolic_differentiation();
+        multivariate_calculus();
         symbolic_integration();
         tagged_objects();
         catalog_test();
@@ -11069,6 +11071,160 @@ void tests::symbolic_differentiation()
     step("Derivative of polynomial")
         .test(CLEAR, "Ⓟ'2·X+3·A·X↑4-32' X", ID_IntegrationMenu, ID_Derivative)
         .expect("2+12·A·X↑3");
+}
+
+
+void tests::multivariate_calculus()
+// ----------------------------------------------------------------------------
+//   Gradient, divergence, curl, potentials, etc
+// ----------------------------------------------------------------------------
+//   Steps marked HP50G use the examples in the built-in help for its CAS
+{
+    BEGIN(multivar);
+
+    step("Gradient")
+        .test(CLEAR, "'2*X^2*Y+3*Y^2*Z+Z*X' [X Y Z] DERIV", ENTER)
+        .want("[ '4·X·Y+Z' '2·X²+6·Y·Z' 'X+3·Y²' ]");
+    step("Gradient with a list of variables")
+        .test(CLEAR, "'X+2*Y' {X Y} ∂", ENTER)
+        .want("{ 1 2 }");
+    step("Gradient of a distance")
+        .test(CLEAR, "'√((X-A)^2+(Y-B)^2)' [X Y] DERIV", ENTER)
+        .want("[ '(-A+X)÷√((X-A)↑2+(Y-B)↑2)' "
+              "'(-B+Y)÷√((X-A)↑2+(Y-B)↑2)' ]");
+    step("Gradient of a user-defined function")
+        .test(CLEAR, "'F(X;Y)' [X Y] DERIV", ENTER)
+        .want("[ 'F′₁(X;Y)' 'F′₂(X;Y)' ]");
+    step("Gradient of variable powers")
+        .test(CLEAR, "'X^Y' [X Y] DERIV", ENTER)
+        .want("[ 'Y·X↑(Y-1)' 'X↑Y·ln X' ]");
+    step("Gradient of a polynomial object")
+        .test(CLEAR, "Ⓟ'X^2*Y+3' [X Y] DERIV", ENTER)
+        .want("[ '2·X·Y' 'X²' ]");
+    step("Gradient of a vector has one row for each variable")
+        .test(CLEAR, "['X*Y' 'X^2+Y'] [X Y] DERIV", ENTER)
+        .want("[[ Y '2·X' ] [ X 1 ]]");
+    step("Derivative (HP50G)")
+        .test(CLEAR, "'X*Y^2*Z^3' 'Z' DERIV", ENTER)
+        .expect("'3·X·Y²·Z²'");
+    step("Derivative of a vector")
+        .test(CLEAR, "['X*Y' 5 'sin(X)'] 'X' ∂", ENTER)
+        .want("[ Y 0 'cos X' ]");
+    step("Derivative of an equation")
+        .test(CLEAR, "'X=Y^2' 'Y' ∂", ENTER)
+        .expect("'0=2·Y'");
+    step("Gradient of an unknown derivative")
+        .test(CLEAR, "'IP(X)' [X Y] DERIV", ENTER)
+        .error("Unknown derivative");
+    step("Gradient without variables")
+        .test(CLEAR, "'X^2' [] DERIV", ENTER)
+        .error("Invalid dimension");
+    step("Gradient with invalid variables")
+        .test(CLEAR, "'X^2' [X 3] DERIV", ENTER)
+        .error("Bad argument type");
+
+    step("Derivative in the algebra variable")
+        .test(CLEAR, "'x^3' DERVX", ENTER)
+        .expect("'3·x²'");
+    step("Derivative in the algebra variable ignores case")
+        .test(CLEAR, "'X^3+2*X' DERVX", ENTER)
+        .expect("'3·X²+2'");
+    step("Derivative of a quotient in the algebra variable")
+        .test(CLEAR, "'LN((X+1)/(X-1))' DERVX 3 'X' STO →Num 'X' PURGE", ENTER)
+        .expect("-0.25");
+    step("Derivative of a vector in the algebra variable")
+        .test(CLEAR, "['x^2' 3 'Y'] DERVX", ENTER)
+        .want("[ '2·x' 0 0 ]");
+
+    step("Jacobian")
+        .test(CLEAR, "['X*Y' 'X^2+Y'] [X Y] JACOBIAN", ENTER)
+        .want("[[ Y X ] [ '2·X' 1 ]]");
+    step("Jacobian that is not square")
+        .test(CLEAR, "['X*Y' 'X+Z' 5] [X Y] JACOBIAN", ENTER)
+        .want("[[ Y X ] [ 1 0 ] [ 0 0 ]]");
+    step("Jacobian requires a vector")
+        .test(CLEAR, "'X*Y' [X Y] JACOBIAN", ENTER)
+        .error("Bad argument type");
+
+    step("Hessian (HP50G)")
+        .test(CLEAR, "'X^2+2*X*Y' [X Y] HESS", ENTER)
+        .want("[ X Y ]")
+        .test(BSP).want("[ '2·X+2·Y' '2·X' ]")
+        .test(BSP).want("[[ 2 2 ] [ 2 0 ]]");
+    step("Hessian of a power of a sum")
+        .test(CLEAR, "'(X+Y)^5' [X Y] HESS DROP2", ENTER)
+        .want("[[ '20·(X+Y)↑3' '20·(X+Y)↑3' ] "
+              "[ '20·(X+Y)↑3' '20·(X+Y)↑3' ]]");
+    step("Hessian with transcendental functions")
+        .test(CLEAR, "'X^2*SIN(Y)' [X Y] HESS DROP2", ENTER)
+        .want("[[ '2·sin Y' '2·X·cos Y' ] [ '2·X·cos Y' '-(X²·sin Y)' ]]");
+    step("Hessian of a constant")
+        .test(CLEAR, "5 [X Y] HESS DROP2", ENTER)
+        .want("[[ 0 0 ] [ 0 0 ]]");
+    step("Hessian of a vector")
+        .test(CLEAR, "[X Y] [X Y] HESS", ENTER)
+        .error("Bad argument type");
+
+    step("Laplacian (HP50G)")
+        .test(CLEAR, "'X^2+2*X*Y' [X Y] LAPL", ENTER)
+        .expect("2");
+    step("Laplacian that is a variable")
+        .test(CLEAR, "'X^2*Y/2' [X Y] LAPL", ENTER)
+        .expect("'Y'");
+    step("Laplacian of harmonic functions")
+        .test(CLEAR, "'1/√(X^2+Y^2+Z^2)' [X Y Z] LAPL", ENTER).expect("0")
+        .test(CLEAR, "'LN(X^2+Y^2)' [X Y] LAPL", ENTER).expect("0")
+        .test(CLEAR, "'ATAN(Y/X)' [X Y] LAPL", ENTER).expect("0")
+        .test(CLEAR, "'EXP(X)*SIN(Y)' [X Y] LAPL", ENTER).expect("0");
+
+    step("Divergence (HP50G)")
+        .test(CLEAR, "['X+Y^2' 'Z*Y'] [X Y] DIV", ENTER)
+        .expect("'Z+1'");
+    step("Divergence with a dimension mismatch")
+        .test(CLEAR, "[X Y] [X Y Z] DIV", ENTER)
+        .error("Invalid dimension");
+    step("Divergence inside an expression")
+        .test(CLEAR, "['X^2' 'Y'] 'Field' STO [X Y] 'Coords' STO "
+              "'1+DIV(Field;Coords)' EVAL", ENTER)
+        .expect("'1+(2·X+1)'")
+        .test(CLEAR, "{ Field Coords } PURGE", ENTER).noerror();
+
+    step("Curl (HP50G)")
+        .test(CLEAR, "['SIN(Z)' 'X+Y' 'Z^2'] [X Y Z] CURL", ENTER)
+        .want("[ 0 'cos Z' 1 ]");
+    step("Curl of a gradient is zero")
+        .test(CLEAR, "'X^2*Y*Z^3+X*Y' [X Y Z] DERIV [X Y Z] CURL", ENTER)
+        .want("[ 0 0 0 ]");
+    step("Curl requires three dimensions")
+        .test(CLEAR, "[X Y] [X Y] CURL", ENTER)
+        .error("Invalid dimension");
+
+    step("Potential (HP50G)")
+        .test(CLEAR, "[Y X] [X Y] POTENTIAL", ENTER)
+        .expect("'X·Y'");
+    step("Potential in three variables")
+        .test(CLEAR,
+              "['2*X*Y+Z' 'X^2+6*Y*Z' '3*Y^2+X'] [X Y Z] POTENTIAL", ENTER)
+        .expect("'X²·Y+X·Z+3·Y²·Z'");
+    step("Potential with functions")
+        .test(CLEAR, "['Y*COS(X*Y)' 'X*COS(X*Y)'] [X Y] POTENTIAL", ENTER)
+        .expect("'sin(X·Y)'")
+        .test(CLEAR, "['1/Y' '-X/Y^2'] [X Y] POTENTIAL", ENTER)
+        .expect("'X·Y⁻¹'");
+    step("Potential of a field that is not a gradient")
+        .test(CLEAR, "[Y '-X'] [X Y] POTENTIAL", ENTER)
+        .error("Bad argument value");
+
+    step("Vector potential (HP50G)")
+        .test(CLEAR, "[1 0 X] [X Y Z] VPOTENTIAL", ENTER)
+        .want("[ 0 '¹/₂·X²' Y ]");
+    step("Curl of the vector potential")
+        .test(CLEAR, "['Y*Z' 'X*Z' 'X*Y'] [X Y Z] VPOTENTIAL "
+              "[X Y Z] CURL", ENTER)
+        .want("[ 'Y·Z' 'X·Z' 'X·Y' ]");
+    step("Vector potential with a divergence that is not zero")
+        .test(CLEAR, "[X Y Z] [X Y Z] VPOTENTIAL", ENTER)
+        .error("Bad argument value");
 }
 
 

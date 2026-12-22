@@ -171,9 +171,9 @@ Access: [SymbolicMenu](#symbolicmenu) 🟨 F2
 
 | F1 | F2 | F3 | F4 | F5 | F6 |
 |:--:|:--:|:--:|:--:|:--:|:--:|
-|   |   |   |   |   |   |
-| _Limit_ | _Serie_ | _Taylor_ | \[[Symb](#symbolicmenu)\] |   |   |
-| [LName](#listexpressionnames) | [XVars](#expressionvariables) | [Deriv](#derivative) | _DerivX_ | _IBF_ | _IntVX_ |
+| [Div](#divergence) | [Curl](#curl) | [Potent](#potential) | [VPotent](#vectorpotential) | \[[Symb](#symbolicmenu)\] |   |
+| _Limit_ | _Serie_ | _Taylor_ | [Jacob](#jacobian) | [Hess](#hessian) | [Lapl](#laplacian) |
+| [LName](#listexpressionnames) | [XVars](#expressionvariables) | [Deriv](#derivative) | [DerivX](#derivx) | _IBF_ | _IntVX_ |
 
 ### CircularMenu
 
@@ -795,7 +795,7 @@ Access: 🟨 S (÷); [MathMenu](#mathmenu-reference) 🟨 F3
 
 ### SymbolicMenu
 
-Access: 🟦 P (7); [AlgebraMenu](#algebramenu) 🟦 F6; [ArithmeticMenu](#arithmeticmenu) 🟨 F6; [CalculationMenu](#calculationmenu) 🟨 F4; [ExpLogIdentitiesMenu](#explogidentitiesmenu) F6; [MainMenu](#mainmenu-reference) 🟨 F4; [MathMenu](#mathmenu-reference) 🟦 F5; [TrigIdentitiesMenu](#trigidentitiesmenu) 🟨 F1
+Access: 🟦 P (7); [AlgebraMenu](#algebramenu) 🟦 F6; [ArithmeticMenu](#arithmeticmenu) 🟨 F6; [CalculationMenu](#calculationmenu) 🟦 F5; [ExpLogIdentitiesMenu](#explogidentitiesmenu) F6; [MainMenu](#mainmenu-reference) 🟨 F4; [MathMenu](#mathmenu-reference) 🟦 F5; [TrigIdentitiesMenu](#trigidentitiesmenu) 🟨 F1
 
 | F1 | F2 | F3 | F4 | F5 | F6 |
 |:--:|:--:|:--:|:--:|:--:|:--:|

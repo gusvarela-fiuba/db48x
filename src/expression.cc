@@ -31,6 +31,7 @@
 
 #include "algebraic.h"
 #include "arithmetic.h"
+#include "array.h"
 #include "equations.h"
 #include "finance.h"
 #include "functions.h"
@@ -4711,6 +4712,7 @@ expression_p expression::derivative(symbol_r sym) const
         X^k1,                   X,
         k1^X,                   k1,
 
+        (X == Y)>>indep,        (X>>indep) == (Y>>indep),
         (X ^ E)>>indep,         (X^E)*((E>>indep)*ln(X) + ((X>>indep)*E)/X),
 
         (-X)>>indep,            -(X>>indep),
@@ -4782,6 +4784,11 @@ expression_p expression::derivative(symbol_r sym) const
 }
 
 
+static array_p     variables_array(object_p obj);
+static algebraic_p derivative_of(algebraic_r x, algebraic_r var);
+static array_p     gradient(algebraic_r x, array_r vars);
+
+
 COMMAND_BODY(Derivative)
 // ----------------------------------------------------------------------------
 //   Compute the derivative of an expression
@@ -4794,6 +4801,46 @@ COMMAND_BODY(Derivative)
                     if (polynomial_p der = poly->derivative(sym))
                         if (rt.drop() && rt.top(der))
                             return OK;
+
+    // HP50G DERIV: Gradient if given an array of variables, map over arrays
+    object_p xobj = rt.stack(1);
+    object_p vobj = rt.stack(0);
+    if (xobj && vobj && (xobj->type() == ID_array || vobj->as_array_or_list()))
+    {
+        cleaner     purge;
+        algebraic_g x = xobj->as_extended_algebraic();
+        algebraic_g result;
+        if (!x)
+        {
+            rt.type_error();
+        }
+        else if (vobj->as_array_or_list())
+        {
+            // Like on HP50G, a list of variables gives a list of derivatives
+            id ty = vobj->type();
+            if (array_g vars = variables_array(vobj))
+                result = gradient(x, vars);
+            if (result && ty == ID_list)
+            {
+                size_t   size  = 0;
+                object_g items = array_p(+result)->objects(&size);
+                result = list::make(ID_list, gcbytes(byte_p(+items)), size);
+            }
+        }
+        else
+        {
+            algebraic_g var = vobj->as_algebraic();
+            if (var && var->as_quoted<symbol>())
+                result = derivative_of(x, var);
+            else
+                rt.type_error();
+        }
+        if (!result)
+            return ERROR;
+        result = purge(result);
+        return rt.drop() && rt.top(result) ? OK : ERROR;
+    }
+
     return expression::variable_command(&expression::derivative);
 }
 
@@ -5089,6 +5136,859 @@ INSERT_BODY(Primitive)
 {
     int key = ui.evaluating;
     return ui.insert_softkey(key, "", "", false);
+}
+
+
+// ============================================================================
+//
+//   Multivariate calculus
+//
+// ============================================================================
+//   The arguments, the order of the results and the error cases follow the
+//   HP50G commands DERIV, DERVX, DIV, CURL, LAPL, HESS, POTENTIAL, VPOTENTIAL
+
+RECORDER(multivariate, 16, "Derivatives and potentials in several variables");
+
+
+static algebraic_p plain(expression_r expr)
+// ----------------------------------------------------------------------------
+//   Return the object in an expression that contains only one, e.g. '0'
+// ----------------------------------------------------------------------------
+{
+    if (expr)
+        if (object_p inner = expr->quoted(object::ID_object))
+            return inner->as_algebraic();
+    return expr;
+}
+
+
+static expression_p function_argument(expression_r expr)
+// ----------------------------------------------------------------------------
+//   Return the argument of the outermost function in the expression
+// ----------------------------------------------------------------------------
+{
+    scribble scr;
+    object_g last;
+    for (object_p obj : *expr)
+    {
+        if (last && !scr.append(last))
+            return nullptr;
+        last = obj;
+    }
+    return expression_p(list::make(object::ID_expression,
+                                   scr.scratch(), scr.growth()));
+}
+
+
+static expression_p replace_symbol(expression_r expr,
+                                   symbol_r     sym,
+                                   expression_r value)
+// ----------------------------------------------------------------------------
+//   Replace all occurences of a symbol in a single pass
+// ----------------------------------------------------------------------------
+{
+    scribble scr;
+    for (object_p obj : *expr)
+    {
+        size_t size = obj->size();
+        if (symbol_p name = obj->as<symbol>())
+            if (name->is_same_as(sym))
+                obj = value->objects(&size);
+        if (!scr.append(size, byte_p(obj)))
+            return nullptr;
+    }
+    return expression_p(list::make(object::ID_expression,
+                                   scr.scratch(), scr.growth()));
+}
+
+
+static algebraic_p normalized(algebraic_r x)
+// ----------------------------------------------------------------------------
+//   Merge like terms, returning a plain object rather than e.g. '0'
+// ----------------------------------------------------------------------------
+{
+    expression_g expr = x ? expression::get(+x) : nullptr;
+    if (!expr)
+        return x;
+    // Primitives have factors like inv(2), which would be left alone below
+    expr = expr->rewrites(inv(A), k1/A);
+    if (!expr)
+        return nullptr;
+    if (expression_p merged = collect_like_terms(expr))
+        expr = merged;
+    if (rt.error())
+        return nullptr;
+    return plain(expr);
+}
+
+
+static algebraic_p scaled(algebraic_r factor, algebraic_r x)
+// ----------------------------------------------------------------------------
+//   Multiply, merging numerical factors, e.g. to get 20*X^3 from 5*(4*X^3)
+// ----------------------------------------------------------------------------
+{
+    if (factor->is_real())
+        if (expression_g expr = x->as<expression>())
+        {
+            expression_g l, r;
+            if (expr->split(object::ID_multiply, l, r))
+            {
+                algebraic_g inner = plain(l);
+                algebraic_g rest = plain(r);
+                if (inner && rest && inner->is_real())
+                    return factor * inner * rest;
+            }
+        }
+    return factor * x;
+}
+
+
+static algebraic_p structural_derivative(expression_r expr, symbol_r sym)
+// ----------------------------------------------------------------------------
+//   Derivative following the structure of the expression
+// ----------------------------------------------------------------------------
+//   Applying the rewrite rules in expression::derivative() to a complete
+//   expression takes a time that grows quickly with its size, which makes
+//   second derivatives impractical. Here, the rules only see one function
+//   at a time, and the chain rule is used to combine the results.
+{
+    if (program::interrupted())
+        return nullptr;
+    if (!expr->depends_on(sym))
+        return integer::make(0);
+    object_p op = expr->outermost_operator();
+    if (!op)
+        return nullptr;
+
+    object::id   ty = op->type();
+    expression_g l, r;
+    algebraic_g  dl, dr, x, y;
+    switch (ty)
+    {
+    case object::ID_symbol:
+        return integer::make(1);
+
+    case object::ID_add:
+    case object::ID_subtract:
+    case object::ID_multiply:
+    case object::ID_divide:
+    case object::ID_TestEQ:
+        if (!expr->split(ty, l, r))
+            return nullptr;
+        dl = structural_derivative(l, sym);
+        dr = structural_derivative(r, sym);
+        x = plain(l);
+        y = plain(r);
+        if (!dl || !dr || !x || !y)
+            return nullptr;
+        switch (ty)
+        {
+        case object::ID_add:            return dl + dr;
+        case object::ID_subtract:       return dl - dr;
+        case object::ID_TestEQ:         return expression::make(ty, dl, dr);
+        case object::ID_multiply:       return dl * y + algebraic_g(scaled(x, dr));
+        default:                        break;
+        }
+        if (!r->depends_on(sym))
+            return dl / y;
+        dl = dl * y - x * dr;
+        if (r->outermost_operator()->type() == object::ID_sqrt)
+        {
+            r = function_argument(r);
+            y = plain(r);
+        }
+        else
+        {
+            y = sq::run(y);
+        }
+        return dl / y;
+
+    case object::ID_pow:
+        if (!expr->split(ty, l, r))
+            return nullptr;
+        if (!r->depends_on(sym))
+        {
+            algebraic_g one = integer::make(1);
+            dl = structural_derivative(l, sym);
+            x = plain(l);
+            y = plain(r);
+            if (!dl || !x || !y)
+                return nullptr;
+            x = pow(x, y - one);
+            x = x ? scaled(y, x) : nullptr;
+            return x ? algebraic_p(x * dl) : nullptr;
+        }
+        break;
+
+    case object::ID_neg:
+        l = function_argument(expr);
+        dl = l ? structural_derivative(l, sym) : nullptr;
+        return dl ? algebraic_p(-dl) : nullptr;
+
+    default:
+        // Differentiate a function relative to its argument, then chain rule
+        if (ty != object::ID_funcall && object::arity(ty) == 1)
+        {
+            l = function_argument(expr);
+            if (!l)
+                return nullptr;
+            dl = structural_derivative(l, sym);
+            if (!dl)
+                return nullptr;
+            if (ty == object::ID_sqrt)
+            {
+                // The factor 2 often cancels out, e.g. for distances
+                dl = dl / integer::make(2);
+                dl = normalized(dl);
+                x = plain(expr);
+                return dl / x;
+            }
+
+            algebraic_g arg = +sym;
+            r = expression::make(ty, arg);
+            if (r)
+                r = r->derivative(sym);
+            if (r)
+                r = replace_symbol(r, sym, l);
+            if (r && r->outermost_operator()->type() == object::ID_inv)
+            {
+                r = function_argument(r);
+                x = plain(r);
+                return dl / x;
+            }
+            x = plain(r);
+            return x ? algebraic_p(dl * x) : nullptr;
+        }
+        break;
+    }
+
+    // Rely on the rewrite rules in the other cases
+    r = expr->derivative(sym);
+    return plain(r);
+}
+
+
+static algebraic_p partial_derivative(algebraic_r x, algebraic_r var)
+// ----------------------------------------------------------------------------
+//   Derivative of a scalar in one of the variables
+// ----------------------------------------------------------------------------
+{
+    symbol_g     sym  = var->as_quoted<symbol>();
+    expression_g expr = expression::get(+x);
+    if (!sym || !expr)
+    {
+        rt.type_error();
+        return nullptr;
+    }
+    settings::SaveAutoSimplify sas(true);
+    save<bool>                 usave(unit::nodates, true);
+    algebraic_g der = structural_derivative(expr, sym);
+    record(multivariate, "Derivative of %t in %t is %t", +x, +sym, +der);
+    return der;
+}
+
+
+static algebraic_p partial_primitive(algebraic_r x, algebraic_r var)
+// ----------------------------------------------------------------------------
+//   Primitive of a scalar, after eliminating terms that cancel out
+// ----------------------------------------------------------------------------
+{
+    symbol_g     sym  = var->as_quoted<symbol>();
+    expression_g expr = expression::get(+x);
+    if (!sym || !expr)
+    {
+        rt.type_error();
+        return nullptr;
+    }
+    algebraic_g integrand = normalized(x);
+    expr = integrand ? expression::get(+integrand) : nullptr;
+    if (expr)
+        expr = expr->primitive(sym);
+    record(multivariate, "Primitive of %t in %t is %t", +x, +sym, +expr);
+    return expr;
+}
+
+
+static bool split_ratio(expression_r expr, algebraic_g &num, algebraic_g &den)
+// ----------------------------------------------------------------------------
+//   Rewrite an expression as a single ratio
+// ----------------------------------------------------------------------------
+//   This also reduces the powers of square roots
+{
+    num = plain(expr);
+    den = integer::make(1);
+    object_p op = expr->outermost_operator();
+    if (!op || !num || !den || program::interrupted())
+        return false;
+
+    object::id   ty = op->type();
+    expression_g l, r;
+    algebraic_g  ln, ld, rn, rd;
+    switch (ty)
+    {
+    case object::ID_add:
+    case object::ID_subtract:
+    case object::ID_multiply:
+    case object::ID_divide:
+        if (!expr->split(ty, l, r) ||
+            !split_ratio(l, ln, ld) || !split_ratio(r, rn, rd))
+            return false;
+        if (ty == object::ID_multiply)
+        {
+            num = ln * rn;
+            den = ld * rd;
+        }
+        else if (ty == object::ID_divide)
+        {
+            num = ln * rd;
+            den = ld * rn;
+        }
+        else
+        {
+            if (ld->is_same_as(+rd))
+            {
+                den = ld;
+            }
+            else
+            {
+                ln = ln * rd;
+                rn = rn * ld;
+                den = ld * rd;
+            }
+            num = ty == object::ID_add ? ln + rn : ln - rn;
+        }
+        break;
+
+    case object::ID_neg:
+        l = function_argument(expr);
+        if (!l || !split_ratio(l, num, den))
+            return false;
+        num = -num;
+        break;
+
+    case object::ID_inv:
+        l = function_argument(expr);
+        if (!l || !split_ratio(l, den, num))
+            return false;
+        break;
+
+    case object::ID_sq:
+    case object::ID_cubed:
+    case object::ID_pow:
+    {
+        algebraic_g exponent = integer::make(ty == object::ID_cubed ? 3 : 2);
+        if (ty == object::ID_pow)
+        {
+            if (!expr->split(ty, l, r))
+                return false;
+            exponent = plain(r);
+        }
+        else
+        {
+            l = function_argument(expr);
+        }
+        if (!l || !exponent)
+            return false;
+
+        // Only expand small integral powers
+        object::id ety = exponent->type();
+        if (ety != object::ID_integer && ety != object::ID_neg_integer)
+            break;
+        ularge power = integer_p(+exponent)->value<ularge>();
+        if (power > 16)
+            break;
+
+        if (l->outermost_operator()->type() == object::ID_sqrt)
+        {
+            algebraic_g root = plain(l);
+            l = function_argument(l);
+            if (!l || !split_ratio(l, ln, ld))
+                return false;
+            num = pow(ln, power / 2);
+            den = pow(ld, power / 2);
+            if (power % 2)
+                num = num * root;
+        }
+        else
+        {
+            if (!split_ratio(l, ln, ld))
+                return false;
+            num = pow(ln, power);
+            den = pow(ld, power);
+        }
+        if (ety == object::ID_neg_integer)
+            std::swap(num, den);
+        break;
+    }
+
+    default:
+        break;
+    }
+    return num && den;
+}
+
+
+static bool is_identically_zero(algebraic_r x)
+// ----------------------------------------------------------------------------
+//   Check if the numerator of an expression is zero after merging terms
+// ----------------------------------------------------------------------------
+//   The first pass merges the factors that are identical, which includes the
+//   square roots that the second pass can then eliminate.
+{
+    settings::SaveAutoSimplify sas(true);
+    algebraic_g num = x;
+    algebraic_g den;
+    for (uint pass = 0; num && pass < 2; pass++)
+    {
+        expression_g expr = expression::get(+num);
+        if (!expr || !split_ratio(expr, num, den))
+            return false;
+        num = normalized(num);
+        if (num && num->is_zero(false))
+            return true;
+    }
+    return false;
+}
+
+
+static algebraic_p simplified(algebraic_r x)
+// ----------------------------------------------------------------------------
+//   Simplify a scalar result if this is what the user wants
+// ----------------------------------------------------------------------------
+//   Like for `Collect`, only merge like terms if the result is not larger
+{
+    if (!x || !Settings.AutoSimplify())
+        return x;
+    algebraic_g merged = normalized(x);
+    if (!merged)
+        return nullptr;
+    return merged->size() <= x->size() ? merged : x;
+}
+
+
+static algebraic_p simplified_derivative(algebraic_r x, algebraic_r var)
+// ----------------------------------------------------------------------------
+//   Derivative that is shown to the user
+// ----------------------------------------------------------------------------
+{
+    algebraic_g der = partial_derivative(x, var);
+    return simplified(der);
+}
+
+
+static array_p variables_array(object_p obj)
+// ----------------------------------------------------------------------------
+//   Return an array of variables from an array or list, error if invalid
+// ----------------------------------------------------------------------------
+{
+    list_g vars = obj ? obj->as_array_or_list() : nullptr;
+    if (!vars)
+    {
+        rt.type_error();
+        return nullptr;
+    }
+
+    scribble scr;
+    for (object_p var : *vars)
+    {
+        object_g sym = var->as_quoted<symbol>();
+        if (!sym)
+        {
+            rt.type_error();
+            return nullptr;
+        }
+        if (!scr.append(sym))
+            return nullptr;
+    }
+    if (!scr.growth())
+    {
+        rt.dimension_error();
+        return nullptr;
+    }
+    return array_p(list::make(object::ID_array, scr.scratch(), scr.growth()));
+}
+
+
+static algebraic_p derivative_of(algebraic_r x, algebraic_r var)
+// ----------------------------------------------------------------------------
+//   Derivative of a scalar or of all the elements of an array
+// ----------------------------------------------------------------------------
+{
+    if (array_g a = x->as<array>())
+        return a->map(simplified_derivative, var);
+    return simplified_derivative(x, var);
+}
+
+
+static array_p gradient(algebraic_r x, array_r vars)
+// ----------------------------------------------------------------------------
+//   Derivative of a scalar or array with respect to each variable
+// ----------------------------------------------------------------------------
+//   Like on the HP50G, the first index in the result is that of the variable
+{
+    return vars->map(x, derivative_of);
+}
+
+
+static algebraic_p jacobian_row(algebraic_r x, algebraic_r vars)
+// ----------------------------------------------------------------------------
+//   One row in a Jacobian matrix, i.e. the gradient of one component
+// ----------------------------------------------------------------------------
+{
+    array_g va = array_p(+vars);
+    return gradient(x, va);
+}
+
+
+static algebraic_p divergence(array_r field, array_r vars)
+// ----------------------------------------------------------------------------
+//   Sum the derivatives of each component along the matching variable
+// ----------------------------------------------------------------------------
+{
+    if (field->items() != vars->items())
+    {
+        rt.dimension_error();
+        return nullptr;
+    }
+
+    algebraic_g     sum;
+    array::iterator vi = vars->begin();
+    for (object_p obj : *field)
+    {
+        algebraic_g x   = obj->as_algebraic();
+        algebraic_g var = algebraic_p(*vi++);
+        if (!x)
+        {
+            rt.type_error();
+            return nullptr;
+        }
+        x = partial_derivative(x, var);
+        sum = sum ? sum + x : x;
+        if (!sum)
+            return nullptr;
+    }
+    if (Settings.AutoSimplify() && is_identically_zero(sum))
+        return integer::make(0);
+    return rt.error() ? nullptr : simplified(sum);
+}
+
+
+static bool space_vector(array_r a, algebraic_g elements[3])
+// ----------------------------------------------------------------------------
+//   Extract the three components of a vector in space, error if not possible
+// ----------------------------------------------------------------------------
+{
+    if (a->items() != 3)
+    {
+        rt.dimension_error();
+        return false;
+    }
+    uint index = 0;
+    for (object_p obj : *a)
+    {
+        elements[index] = obj->as_algebraic();
+        if (!elements[index++])
+        {
+            rt.type_error();
+            return false;
+        }
+    }
+    return true;
+}
+
+
+static array_p curl(array_r field, array_r vars)
+// ----------------------------------------------------------------------------
+//   Rotational of a vector field in space
+// ----------------------------------------------------------------------------
+{
+    algebraic_g f[3], v[3], r[3];
+    if (!space_vector(field, f) || !space_vector(vars, v))
+        return nullptr;
+
+    for (uint i = 0; i < 3; i++)
+    {
+        uint        j = (i + 1) % 3;
+        uint        k = (i + 2) % 3;
+        algebraic_g x = partial_derivative(f[k], v[j]);
+        algebraic_g y = partial_derivative(f[j], v[k]);
+        x = x - y;
+        r[i] = simplified(x);
+        if (!r[i])
+            return nullptr;
+    }
+    return array_p(list::make(object::ID_array, r[0], r[1], r[2]));
+}
+
+
+static algebraic_p potential(array_r field, array_r vars)
+// ----------------------------------------------------------------------------
+//   Find a function that has the given vector field as its gradient
+// ----------------------------------------------------------------------------
+//   Integrate the first component along the first variable, then add what is
+//   missing for each of the next ones. What is missing cannot depend on the
+//   variables that were already processed, or the field is not a gradient.
+{
+    if (field->items() != vars->items())
+    {
+        rt.dimension_error();
+        return nullptr;
+    }
+
+    algebraic_g     result;
+    array::iterator vi = vars->begin();
+    size_t          index = 0;
+    for (object_p obj : *field)
+    {
+        algebraic_g x   = obj->as_algebraic();
+        algebraic_g var = algebraic_p(*vi++);
+        if (!x)
+        {
+            rt.type_error();
+            return nullptr;
+        }
+        if (result)
+        {
+            algebraic_g known = partial_derivative(result, var);
+            x = x - known;
+            if (!x)
+                return nullptr;
+
+            array::iterator di = vars->begin();
+            for (size_t done = 0; done < index; done++)
+            {
+                algebraic_g dvar = algebraic_p(*di++);
+                algebraic_g der  = partial_derivative(x, dvar);
+                if (!der)
+                    return nullptr;
+                if (!is_identically_zero(der))
+                {
+                    record(multivariate, "Residue %t depends on %t: %t",
+                           +x, +dvar, +der);
+                    if (!rt.error())
+                        rt.value_error();
+                    return nullptr;
+                }
+            }
+
+            index++;
+            if (is_identically_zero(x))
+                continue;
+        }
+        else
+        {
+            index++;
+        }
+        x = partial_primitive(x, var);
+        result = result ? result + x : x;
+        if (!result)
+            return nullptr;
+    }
+    return normalized(result);
+}
+
+
+static array_p vector_potential(array_r field, array_r vars)
+// ----------------------------------------------------------------------------
+//   Find a vector field that has the given vector field as its curl
+// ----------------------------------------------------------------------------
+//   Vector potentials are only defined up to a gradient. Like the HP50G, pick
+//   the one where the first component is zero.
+{
+    algebraic_g f[3], v[3];
+    if (!space_vector(field, f) || !space_vector(vars, v))
+        return nullptr;
+    algebraic_g div = divergence(field, vars);
+    if (!div)
+        return nullptr;
+    if (!is_identically_zero(div))
+    {
+        record(multivariate, "Divergence is not zero: %t", +div);
+        if (!rt.error())
+            rt.value_error();
+        return nullptr;
+    }
+
+    algebraic_g second = partial_primitive(f[2], v[0]);
+    algebraic_g other  = partial_primitive(f[1], v[0]);
+    if (!second || !other)
+        return nullptr;
+    algebraic_g d2    = partial_derivative(other, v[1]);
+    algebraic_g d3    = partial_derivative(second, v[2]);
+    algebraic_g third = f[0] + d3 + d2;
+    if (!third)
+        return nullptr;
+    third = partial_primitive(third, v[1]);
+    third = third - other;
+
+    algebraic_g first = integer::make(0);
+    second = normalized(second);
+    third = normalized(third);
+    return array_p(list::make(object::ID_array, first, second, third));
+}
+
+
+typedef algebraic_p (*field_fn)(array_r field, array_r vars);
+
+static object::result field_command(field_fn fn)
+// ----------------------------------------------------------------------------
+//   Run a command that takes a vector field and an array of variables
+// ----------------------------------------------------------------------------
+{
+    cleaner purge;
+    array_g vars = variables_array(rt.stack(0));
+    if (!vars)
+        return object::ERROR;
+    object_p obj   = rt.stack(1);
+    array_g  field = obj ? obj->as<array>() : nullptr;
+    if (!field)
+    {
+        rt.type_error();
+        return object::ERROR;
+    }
+    algebraic_g result = fn(field, vars);
+    if (result && result->type() == object::ID_symbol)
+        result = expression::make(result);
+    if (!result)
+        return object::ERROR;
+    result = purge(result);
+    return rt.drop() && rt.top(result) ? object::OK : object::ERROR;
+}
+
+
+static algebraic_p scalar_argument(object_p obj)
+// ----------------------------------------------------------------------------
+//   Return a scalar function, or error out
+// ----------------------------------------------------------------------------
+{
+    algebraic_p x = obj ? obj->as_algebraic() : nullptr;
+    if (!x)
+        rt.type_error();
+    return x;
+}
+
+
+COMMAND_BODY(DerivX)
+// ----------------------------------------------------------------------------
+//   Derivative with respect to the current algebra variable
+// ----------------------------------------------------------------------------
+//   The rewrite rules used by `Derivative` on scalars compare symbols with
+//   the exact case, and the algebra variable may differ in case, e.g. x and X
+{
+    symbol_g var = polynomial::main_variable();
+    object_p obj = rt.top();
+    if (!var || !obj)
+        return ERROR;
+
+    cleaner     purge;
+    algebraic_g result;
+    if (polynomial_g poly = obj->as<polynomial>())
+    {
+        result = poly->derivative(+var);
+    }
+    else if (algebraic_g x = obj->as_extended_algebraic())
+    {
+        algebraic_g sym = +var;
+        result = derivative_of(x, sym);
+    }
+    else
+    {
+        rt.type_error();
+    }
+    if (!result)
+        return ERROR;
+    result = purge(result);
+    return rt.top(result) ? OK : ERROR;
+}
+
+
+COMMAND_BODY(Jacobian)
+// ----------------------------------------------------------------------------
+//   Matrix with a row for each component and a column for each variable
+// ----------------------------------------------------------------------------
+{
+    return field_command([](array_r field, array_r vars) -> algebraic_p
+    {
+        algebraic_g va = +vars;
+        return field->map(jacobian_row, va, 0);
+    });
+}
+
+
+COMMAND_BODY(Divergence)
+// ----------------------------------------------------------------------------
+//   Divergence of a vector field
+// ----------------------------------------------------------------------------
+{
+    return field_command(divergence);
+}
+
+
+COMMAND_BODY(Curl)
+// ----------------------------------------------------------------------------
+//   Curl of a vector field in space
+// ----------------------------------------------------------------------------
+{
+    return field_command([](array_r field, array_r vars) -> algebraic_p
+    {
+        return curl(field, vars);
+    });
+}
+
+
+COMMAND_BODY(Potential)
+// ----------------------------------------------------------------------------
+//   Find a function given its gradient
+// ----------------------------------------------------------------------------
+{
+    return field_command(potential);
+}
+
+
+COMMAND_BODY(VectorPotential)
+// ----------------------------------------------------------------------------
+//   Find a vector field given its curl
+// ----------------------------------------------------------------------------
+{
+    return field_command([](array_r field, array_r vars) -> algebraic_p
+    {
+        return vector_potential(field, vars);
+    });
+}
+
+
+COMMAND_BODY(Laplacian)
+// ----------------------------------------------------------------------------
+//   Divergence of the gradient
+// ----------------------------------------------------------------------------
+{
+    cleaner     purge;
+    array_g     vars = variables_array(rt.stack(0));
+    algebraic_g x    = vars ? scalar_argument(rt.stack(1)) : nullptr;
+    array_g     grad = x ? gradient(x, vars) : nullptr;
+    algebraic_g lapl = grad ? divergence(grad, vars) : nullptr;
+    if (lapl && lapl->type() == ID_symbol)
+        lapl = expression::make(lapl);
+    if (!lapl)
+        return ERROR;
+    lapl = purge(lapl);
+    return rt.drop() && rt.top(lapl) ? OK : ERROR;
+}
+
+
+COMMAND_BODY(Hessian)
+// ----------------------------------------------------------------------------
+//   Return the Hessian matrix, the gradient and the array of variables
+// ----------------------------------------------------------------------------
+{
+    array_g     vars = variables_array(rt.stack(0));
+    algebraic_g x    = vars ? scalar_argument(rt.stack(1)) : nullptr;
+    algebraic_g grad = x ? gradient(x, vars) : nullptr;
+    algebraic_g hess = grad ? gradient(grad, vars) : nullptr;
+    if (!hess)
+        return ERROR;
+    return rt.stack(1, hess) && rt.stack(0, grad) && rt.push(+vars)
+        ? OK : ERROR;
 }
 
 

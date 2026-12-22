@@ -165,6 +165,7 @@ spellings.
 * `CstRU` (`RelativeUncertainty`)
 * `CstSU` (`StandardUncertainty`)
 * `CSwp` (`ColumnSwap`)
+* `Curl`
 * `CurrentClip`
 * `CurrentDirectory`
 * `CurrentEquationVariables`
@@ -205,6 +206,7 @@ spellings.
 * `DelKeys` (`DeleteKeys`)
 * `Depnd` (`DependentVariable`)
 * `Depth`
+* `DerivX` (`DERVX`)
 * `det` (`Determinant`)
 * `Detach`
 * `DetailedTypes`
@@ -218,6 +220,7 @@ spellings.
 * `DispXY` (`DrawStyledText`)
 * `DistinguishSymbolCase`
 * `Div2` (`IDiv2`, `QuoRem`, `QuotientRemainder`)
+* `Divergence` (`DIV`)
 * `DMCPDisplayRefresh`
 * `DMCPLowBattery`
 * `DMS+` (`DMSAdd`)
@@ -367,6 +370,7 @@ spellings.
 * `HeaderFont`
 * `HeaderForeground`
 * `Help`
+* `Hessian` (`HESS`)
 * `Hex` (`Hexadecimal`)
 * `HFP` (`HardFP`, `HardwareFloatingPoint`)
 * `HideBuiltinCharacters`
@@ -418,6 +422,7 @@ spellings.
 * `IP` (`IntegerPart`, `IntPart`)
 * `Isol` (`Isolate`)
 * `IsPrime`
+* `Jacobian`
 * `JDN` (`JulianDayNumber`)
 * `JDN→` (`DateFromJulianDayNumber`)
 * `KeyCode`
@@ -425,6 +430,7 @@ spellings.
 * `Keys` (`KeyMap`)
 * `Kill`
 * `KillOnError`
+* `Laplacian` (`LAPL`)
 * `LastArg` (`LastArguments`)
 * `LastBitSet`
 * `LastMenu`
@@ -602,6 +608,7 @@ spellings.
 * `PolynomialSolverMenu`
 * `Poly→` (`FromPolynomial`, `Polynomial→`)
 * `PositiveUnderflowIndicator`
+* `Potential`
 * `PowerVoltage`
 * `PPar` (`PlotParameters`)
 * `PrcRnd` (`PrecisionRound`)
@@ -953,6 +960,7 @@ spellings.
 * `VariableWidthDigits`
 * `Vars` (`Variables`)
 * `VectorMenu`
+* `VectorPotential` (`VPotential`)
 * `Version`
 * `VerticalLists`
 * `VerticalProgramRendering`
@@ -1018,7 +1026,7 @@ spellings.
 * `→πr` (`ToPiRadians`, `→PiRadians`)
 * `→∆Range` (`ToDeltaRange`)
 * `↓Match` (`MatchDown`)
-* `∂` (`Derivative`)
+* `∂` (`Deriv`, `Derivative`)
 * `∆List` (`ListDifferences`)
 * `∏` (`Product`)
 * `∏List` (`ListProduct`)
@@ -1189,6 +1197,7 @@ spellings.
 * `CstRU`
 * `CstSU`
 * `CSwp`
+* `Curl`
 * `CurrentClip`
 * `CurrentDirectory`
 * `CurrentEquationVariables`
@@ -1229,6 +1238,7 @@ spellings.
 * `DelKeys`
 * `Depnd`
 * `Depth`
+* `DerivX`
 * `det`
 * `Detach`
 * `DetailedTypes`
@@ -1242,6 +1252,7 @@ spellings.
 * `DispXY`
 * `DistinguishSymbolCase`
 * `Div2`
+* `Divergence`
 * `DMCPDisplayRefresh`
 * `DMCPLowBattery`
 * `DMS+`
@@ -1391,6 +1402,7 @@ spellings.
 * `HeaderFont`
 * `HeaderForeground`
 * `Help`
+* `Hessian`
 * `Hex`
 * `HFP`
 * `HideBuiltinCharacters`
@@ -1442,6 +1454,7 @@ spellings.
 * `IP`
 * `Isol`
 * `IsPrime`
+* `Jacobian`
 * `JDN`
 * `JDN→`
 * `KeyCode`
@@ -1449,6 +1462,7 @@ spellings.
 * `Keys`
 * `Kill`
 * `KillOnError`
+* `Laplacian`
 * `LastArg`
 * `LastBitSet`
 * `LastMenu`
@@ -1626,6 +1640,7 @@ spellings.
 * `PolynomialSolverMenu`
 * `Poly→`
 * `PositiveUnderflowIndicator`
+* `Potential`
 * `PowerVoltage`
 * `PPar`
 * `PrcRnd`
@@ -1977,6 +1992,7 @@ spellings.
 * `VariableWidthDigits`
 * `Vars`
 * `VectorMenu`
+* `VectorPotential`
 * `Version`
 * `VerticalLists`
 * `VerticalProgramRendering`
@@ -2213,6 +2229,7 @@ spellings.
 * `CstRU`
 * `CstSU`
 * `CSwp`
+* `Curl`
 * `CurrentClip`
 * `CurrentDirectory`
 * `CurrentEquationVariables`
@@ -2253,6 +2270,7 @@ spellings.
 * `DelKeys`
 * `Depnd`
 * `Depth`
+* `DerivX`
 * `det`
 * `Detach`
 * `DetailedTypes`
@@ -2266,6 +2284,7 @@ spellings.
 * `DispXY`
 * `DistinguishSymbolCase`
 * `Div2`
+* `Divergence`
 * `DMCPDisplayRefresh`
 * `DMCPLowBattery`
 * `DMS+`
@@ -2415,6 +2434,7 @@ spellings.
 * `HeaderFont`
 * `HeaderForeground`
 * `Help`
+* `Hessian`
 * `Hex`
 * `HFP`
 * `HideBuiltinCharacters`
@@ -2466,6 +2486,7 @@ spellings.
 * `IP`
 * `Isol`
 * `IsPrime`
+* `Jacobian`
 * `JDN`
 * `JDN→`
 * `KeyCode`
@@ -2473,6 +2494,7 @@ spellings.
 * `Keys`
 * `Kill`
 * `KillOnError`
+* `Laplacian`
 * `LastArg`
 * `LastBitSet`
 * `LastMenu`
@@ -2650,6 +2672,7 @@ spellings.
 * `PolynomialSolverMenu`
 * `Poly→`
 * `PositiveUnderflowIndicator`
+* `Potential`
 * `PowerVoltage`
 * `PPar`
 * `PrcRnd`
@@ -3001,6 +3024,7 @@ spellings.
 * `VariableWidthDigits`
 * `Vars`
 * `VectorMenu`
+* `VectorPotential`
 * `Version`
 * `VerticalLists`
 * `VerticalProgramRendering`
@@ -3129,7 +3153,6 @@ implemented by the time the project reaches version 1.0.
 * `COLCT`
 * `COND`
 * `CONIC`
-* `CURL`
 * `CYCLOTOMIC`
 * `CYLIN`
 * `C→PX`
@@ -3138,8 +3161,6 @@ implemented by the time the project reaches version 1.0.
 * `DEFINE`
 * `DEGREE`
 * `DELALARM`
-* `DERIV`
-* `DERVX`
 * `DESOLVE`
 * `DIAG→`
 * `→DIAG`
@@ -3147,7 +3168,6 @@ implemented by the time the project reaches version 1.0.
 * `DIFF`
 * `DIFFEQ`
 * `DISTRIB`
-* `DIV`
 * `DIV2MOD`
 * `DIVIS`
 * `DIVMOD`
@@ -3203,7 +3223,6 @@ implemented by the time the project reaches version 1.0.
 * `HEADER→`
 * `→HEADER`
 * `HERMITE`
-* `HESS`
 * `HILBERT`
 * `HORNER`
 * `IABCUV`
@@ -3230,7 +3249,6 @@ implemented by the time the project reaches version 1.0.
 * `LABEL`
 * `LAGRANGE`
 * `LAP`
-* `LAPL`
 * `LAST`
 * `LCXM`
 * `LDEC`
@@ -3284,7 +3302,6 @@ implemented by the time the project reaches version 1.0.
 * `POLYNOMIAL`
 * `POP`
 * `POS`
-* `POTENTIAL`
 * `POWEXPAND`
 * `POWMOD`
 * `PREDV`
@@ -3386,7 +3403,6 @@ implemented by the time the project reaches version 1.0.
 * `VER`
 * `VISIT`
 * `VISITB`
-* `VPOTENTIAL`
 * `VTYPE`
 * `*W`
 * `WIREFRAME`

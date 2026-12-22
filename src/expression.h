@@ -788,6 +788,14 @@ COMMAND_DECLARE_SPECIAL(Primitive, algebraic, 2,
                         INSERT_DECL(Primitive);
                         PARSE_DECL(Primitive);
                         SYMARGS);
+COMMAND_DECLARE_FN(DerivX, 1);
+COMMAND_DECLARE_FN(Jacobian, 2);
+COMMAND_DECLARE_FN(Divergence, 2);
+COMMAND_DECLARE_FN(Curl, 2);
+COMMAND_DECLARE_FN(Laplacian, 2);
+COMMAND_DECLARE(Hessian, 2);
+COMMAND_DECLARE_FN(Potential, 2);
+COMMAND_DECLARE_FN(VectorPotential, 2);
 COMMAND_DECLARE_SPECIAL(Where, arithmetic, 2,
                         PREC_DECL(WHERE);
                         SYMARGS);
