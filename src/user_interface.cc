@@ -6173,6 +6173,23 @@ bool user_interface::handle_digits(int key)
                         c = utf8_codepoint(p);
                     }
                 }
+                else if (c == '/')
+                {
+                    // Skip fractions of a second, as in 1°2′3″1/2
+                    byte *f = p;
+                    while (f > ed && f[-1] >= '0' && f[-1] <= '9')
+                        f--;
+                    if (f > ed)
+                        f = (byte *) utf8_previous(f);
+                    if (utf8_codepoint(f) != U'″')
+                        found = utf8_next(p);
+                }
+                else if ((c == U'°' || c == U'′' || c == U'″') &&
+                         p > ed && p[-1] >= '0' && p[-1] <= '9')
+                {
+                    // Degrees, minutes and seconds are part of the number
+                    continue;
+                }
                 else if ((c < '0' || c > '9') && c != dm && c != ns && c != hs)
                 {
                     found = utf8_next(p);

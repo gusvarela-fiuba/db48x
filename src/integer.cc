@@ -73,6 +73,7 @@ PARSE_BODY(integer)
     const byte NODIGIT     = (byte) -1;
     size_t     is_fraction = 0;
     uint       is_dms      = 0;
+    bool       neg_dms     = false;
     size_t     dms_end     = 0;
     object_g   number      = nullptr;
     object_g   numerator   = nullptr;
@@ -488,6 +489,9 @@ PARSE_BODY(integer)
                 dms_end = s - +p.source;
                 if (is_dms == 1)
                 {
+                    // The sign applies to minutes and seconds as well
+                    neg_dms     = type == ID_neg_integer
+                               || type == ID_neg_bignum;
                     numerator   = number;
                     number      = nullptr;
                     type        = ID_integer;
@@ -500,6 +504,8 @@ PARSE_BODY(integer)
                     uint        div      = is_dms == 2 ? 60 : 3600;
                     algebraic_g scale    = +fraction::make(integer::make(1),
                                                            integer::make(div));
+                    if (neg_dms)
+                        scale = -scale;
                     existing = existing + current * scale;
 
                     // If we are at the end, check if there is a fraction

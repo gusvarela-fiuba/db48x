@@ -12304,6 +12304,52 @@ void tests::hms_dms_operations()
         .test(CLEAR, DOT, DOT, KEY3, ENTER)
         .expect("0°00′03″");
 
+    step("Negative DMS value: sign applies to minutes and seconds")
+        .test(CLEAR, "-30°30′30_dms", ENTER).expect("-30°30′30″")
+        .test(ID_FromDMS).expect("-30 ⁶¹/₁₂₀");
+    step("Negative HMS value: sign applies to minutes")
+        .test(CLEAR, "-2°30′_hms", ENTER).expect("-2:30:00");
+    step("Negative DMS value with zero degrees")
+        .test(CLEAR, "-0°30′_dms", ENTER).expect("-0°30′00″");
+    step("Negative DMS value with zero degrees and minutes")
+        .test(CLEAR, "-0°0′30_dms", ENTER).expect("-0°00′30″");
+    step("Negative DMS value with only degrees")
+        .test(CLEAR, "-30°_dms", ENTER).expect("-30°00′00″");
+    step("Negative DMS value with fractional seconds")
+        .test(CLEAR, "-1°2′3″1/2_dms", ENTER).expect("-1°02′03″¹/₂")
+        .test(ID_FromDMS).expect("-1 ²⁴⁷/₇ ₂₀₀");
+    step("Editing a negative DMS value preserves it")
+        .test(CLEAR, "30°30′30_dms", ENTER, CHS).expect("-30°30′30″")
+        .test(DOWN, ENTER).expect("-30°30′30″");
+    step("Entering negative DMS, changing sign after the degrees")
+        .test(CLEAR)
+        .test(30, CHS).editor("-30")
+        .test(DOT, 30, DOT, 30).editor("-30°30′30_dms")
+        .test(ENTER).expect("-30°30′30″");
+    step("Entering negative DMS, changing sign after the minutes")
+        .test(CLEAR)
+        .test(30, DOT, 15, CHS, DOT, 20).editor("-30°15′20_dms")
+        .test(ENTER).expect("-30°15′20″");
+    step("Entering negative DMS, changing sign after the seconds")
+        .test(CLEAR)
+        .test(30, DOT, 30, DOT, 30).editor("30°30′30_dms")
+        .test(CHS).editor("-30°30′30_dms")
+        .test(CHS).editor("+30°30′30_dms")
+        .test(CHS).editor("-30°30′30_dms")
+        .test(ENTER).expect("-30°30′30″");
+    step("Entering negative DMS, changing sign after the fraction")
+        .test(CLEAR)
+        .test(1, DOT, 2, DOT, 35, DOT, 42, DOT, 100)
+        .editor("1°2′35″42/100_dms")
+        .test(CHS).editor("-1°2′35″42/100_dms")
+        .test(ENTER).expect("-1°02′35″²¹/₅₀");
+    step("Changing sign of the second DMS value on the command line")
+        .test(CLEAR, "10°20′_dms 30°30′30", CHS).editor("10°20′_dms -30°30′30");
+    step("Entering negative DMS with zero degrees")
+        .test(CLEAR)
+        .test(DOT, 30, DOT, CHS).editor("-0°30′_dms")
+        .test(ENTER).expect("-0°30′00″");
+
     step("Entering HMS using cycle key")
         .test(CLEAR)
         .test(1, DOT).editor("1.")
