@@ -4331,17 +4331,54 @@ static object_p fill_item(size_t, size_t, size_t, size_t, void *data)
 }
 
 
-COMMAND_BODY(MAD)
+static algebraic_p characteristic_polynomial(array_r a, size_t n,
+                                             list_g &mats,
+                                             algebraic_g &M, algebraic_g &c)
 // ----------------------------------------------------------------------------
-//   Determinant, inverse, adjoint coefficients and characteristic polynomial
+//   Compute the characteristic polynomial of a square matrix
 // ----------------------------------------------------------------------------
 //   This uses the Faddeev-LeVerrier algorithm, which only needs a division by
 //   an integer at each step, and is therefore exact for exact matrices:
 //     M[1] = I
 //     c[k] = -trace(A·M[k]) / k
 //     M[k+1] = A·M[k] + c[k]·I
-//   The characteristic polynomial is xⁿ + c[1]·xⁿ⁻¹ + ... + c[n],
-//   the determinant is (-1)ⁿ·c[n] and the inverse is -M[n] / c[n].
+//   The characteristic polynomial is xⁿ + c[1]·xⁿ⁻¹ + ... + c[n].
+//   Return the list of all M[k], and the last M and c.
+{
+    algebraic_g A    = +a;
+    algebraic_g I    = +array::identity(n);
+    algebraic_g x    = +polynomial::main_variable();
+    algebraic_g poly = monomial(x, n);
+    mats = list::make(object::ID_list, nullptr, 0);
+    M = I;
+    for (size_t k = 1; k <= n; k++)
+    {
+        if (!M || !mats || !poly || program::interrupted())
+            return nullptr;
+        mats = mats->append(+M);
+        algebraic_g AM = A * M;
+        if (!AM)
+            return nullptr;
+        array_g     am = AM->as<array>();
+        algebraic_g kk = integer::make(k);
+        c = matrix_trace(am);
+        c = -c / kk;
+        if (!c)
+            return nullptr;
+        add_term(poly, c, x, n - k);
+        if (k < n)
+            M = AM + I * c;
+    }
+    return poly;
+}
+
+
+COMMAND_BODY(MAD)
+// ----------------------------------------------------------------------------
+//   Determinant, inverse, adjoint coefficients and characteristic polynomial
+// ----------------------------------------------------------------------------
+//   With the notations in characteristic_polynomial, the determinant is
+//   (-1)ⁿ·c[n] and the inverse is -M[n] / c[n].
 //   The matrices M[k] are the coefficients of the adjoint of x·I - A.
 //   Like on the HP50G, a singular matrix is not an error: the determinant is
 //   zero and the inverse is filled with infinities.
@@ -4361,47 +4398,20 @@ COMMAND_BODY(MAD)
         return ERROR;
     }
 
-    algebraic_g A    = +a;
-    algebraic_g I    = +array::identity(n);
-    algebraic_g M    = I;
-    algebraic_g x    = +polynomial::main_variable();
-    algebraic_g poly = monomial(x, n);
-    algebraic_g c, det, inv;
-    list_g      mats = list::make(ID_list, nullptr, 0);
-    for (size_t k = 1; k <= n && M && mats && poly; k++)
+    algebraic_g c, M, inv;
+    list_g      mats;
+    algebraic_g poly = characteristic_polynomial(a, n, mats, M, c);
+    if (!poly)
+        return ERROR;
+    algebraic_g det = (n & 1) ? -c : c;
+    if (c->is_zero(false))
     {
-        mats = mats->append(+M);
-        algebraic_g AM = A * M;
-        if (!AM)
-            return ERROR;
-        array_g     am = AM->as<array>();
-        algebraic_g kk = integer::make(k);
-        c = matrix_trace(am);
-        c = -c / kk;
-        if (!c)
-            return ERROR;
-
-        add_term(poly, c, x, n - k);
-
-        if (k < n)
-        {
-            M = AM + I * c;
-        }
-        else
-        {
-            det = (n & 1) ? -c : c;
-            if (c->is_zero(false))
-            {
-                algebraic_g inf = rt.infinity(false);
-                inv = +array::build(n, n, fill_item, &inf);
-            }
-            else
-            {
-                inv = M / -c;
-            }
-        }
-        if (program::interrupted())
-            return ERROR;
+        algebraic_g inf = rt.infinity(false);
+        inv = +array::build(n, n, fill_item, &inf);
+    }
+    else
+    {
+        inv = M / -c;
     }
     if (det && inv && mats && poly &&
         rt.top(+det) && rt.push(+inv) && rt.push(+mats) && rt.push(+poly))
@@ -4477,6 +4487,25 @@ static object_p subspace_item(size_t, size_t, size_t c, size_t, void *data)
     if (row < d->w.rows)
         return d->w.get(row, d->index);
     return integer::make(0);
+}
+
+
+static bool has_polynomial_values(array_r a)
+// ----------------------------------------------------------------------------
+//   Check if all values are numbers or polynomials
+// ----------------------------------------------------------------------------
+//   Otherwise, the elimination may fail to recognize that a value is zero
+{
+    for (object_p row : *a)
+        for (object_p obj : *array_p(row))
+            if (obj->is_symbolic())
+                if (algebraic_g x = obj->as_algebraic())
+                    if (!polynomial::make(x))
+                    {
+                        rt.clear_error();
+                        return false;
+                    }
+    return true;
 }
 
 
@@ -4670,6 +4699,8 @@ COMMAND_BODY(PMINI)
 //   with n² rows. The first column that is a linear combination of the
 //   previous ones gives the polynomial, and that combination is the first
 //   vector in the kernel of that matrix.
+//   The characteristic polynomial also verifies P(A)=0, and has degree n.
+//   Therefore, we use it unless we find a polynomial with a lower degree.
 {
     array_g a = array_argument();
     if (!a)
@@ -4708,18 +4739,32 @@ COMMAND_BODY(PMINI)
         array_g      powers = array::build(size, n + 1, transposed_item, &w);
         rt.drop(rt.depth() - depth);
         list_g       kernel = powers ? subspace(powers, true) : nullptr;
-        array_g      first  = kernel ? kernel->at(0)->as<array>() : nullptr;
-        size_t       count  = 0;
+        if (!kernel)
+            return ERROR;
+        array_g first = kernel->items() ? array_p(kernel->at(0)) : nullptr;
+        size_t  count = 0;
         if (first && first->is_vector(&count, true))
         {
-            algebraic_g  x = +polynomial::main_variable();
             stack_matrix v = { 1, count, count };
-            for (size_t i = count; i --> 0; )
+            size_t degree = n;
+            while (degree && v.get(0, degree)->is_zero(false))
+                degree--;
+            if (degree < n && (degree < 2 || has_polynomial_values(a)))
             {
-                algebraic_g c = v.get(0, i);
-                c = -c;
-                add_term(poly, c, x, i);
+                algebraic_g x = +polynomial::main_variable();
+                for (size_t i = degree + 1; i --> 0; )
+                {
+                    algebraic_g c = v.get(0, i);
+                    c = -c;
+                    add_term(poly, c, x, i);
+                }
             }
+        }
+        if (!poly)
+        {
+            algebraic_g M, c;
+            list_g      mats;
+            poly = characteristic_polynomial(a, n, mats, M, c);
         }
     }
     rt.drop(rt.depth() - depth);

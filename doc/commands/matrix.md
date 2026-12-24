@@ -960,6 +960,8 @@ when all the eigenvalues are distinct.
 
 The result is an expression of the current algebra variable, which is `x` by
 default. With integer, fraction or symbolic values, the result is exact.
+If no polynomial of a lower degree is found, the result is the characteristic
+polynomial. With rounded decimal values, the degree may not be the lowest one.
 
 An HP50G returns a matrix showing the steps of the computation instead, where
 the minimal polynomial is the last element of the first row that only contains

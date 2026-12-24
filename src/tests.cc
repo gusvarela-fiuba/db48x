@@ -10781,6 +10781,22 @@ void tests::matrix_operations()
         .expect("'x↑2-5.·x-2.'")
         .test(CLEAR, "[[ⅈ 0][0 ⅈ]] PMINI", ENTER)
         .expect("'x+(-ⅈ)'");
+    step("PMINI with decimal values that are not exactly dependent")
+        .test(CLEAR, "[[1.25 2.31][4.2 -1.15]] PMINI", ENTER)
+        .expect("'x↑2-0.1·x-11.1395'")
+        .test(CLEAR,
+              "[[1.25 2.31 0.47 3.1][4.2 -1.15 2.6 0.33]"
+              "[0.71 5.2 -3.3 1.9][2.2 0.8 1.4 -2.75]] "
+              "DUP PMINI SWAP MAD 4 ROLLD 3 DROPN SAME", ENTER)
+        .expect("True")
+        .test(CLEAR, "[[0.1 0 0][0 0.1 0][0 0 0.7]] PMINI", ENTER)
+        .expect("'x↑2-0.8·x+0.07'");
+    step("PMINI with symbolic values")
+        .test(CLEAR, "[['A' 0][0 'A']] PMINI", ENTER)
+        .expect("'x+(-A)'")
+        .test(CLEAR, "[['A' 1][1 'B']] PMINI "
+              "'A=2' SUBST 'B=5' SUBST EXPAND 'x²-7·x+9' - EXPAND", ENTER)
+        .expect("0");
     step("PMINI uses the current algebra variable")
         .test(CLEAR, "'t' Storeⓧ [[2 0][0 2]] PMINI", ENTER)
         .expect("'t-2'")
