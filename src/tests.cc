@@ -10008,6 +10008,31 @@ void tests::symbolic_numerical_integration()
 
     step("Enable symbolic integration")
         .test(CLEAR, ("SymbolicIntegration"), ENTER);
+    step("Integrate functions where the primitive was incorrect")
+        .test(CLEAR, "RAD", ENTER).noerror()
+        .test(CLEAR, "0 0.5 'ATANH(X)' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("0.13081 20359 41")
+        .test(CLEAR, "0 1 'LNP1(X)' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("0.38629 43611 2")
+        .test(CLEAR, "0 1 'TANH(X)/COSH(X)' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("0.35194 57263 36")
+        .test(CLEAR, "1 2 'ACSCH(X)' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("0.64331 19512 59")
+        .test(CLEAR, "-2 -1 'ACSCH(X)' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("-0.64331 19512 59")
+        .test(CLEAR, "1 2 '1/(SINH(X)*COSH(X))' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("0.23570 60941 68")
+        .test(CLEAR, "-2 -1 '1/(SINH(X)*COSH(X))' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("-0.23570 60941 68")
+        .test(CLEAR, "0 1 '1/√(X²+1)' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("0.88137 35870 2")
+        .test(CLEAR, "2 3 'ASEC(X)' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("1.15269 38725 1 r")
+        .test(CLEAR, "-3 -2 'ASEC(X)' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("1.98889 87810 7 r")
+        .test(CLEAR, "-3 -2 'ACSC(X)' 'X' ∫", LENGTHY(10000), ENTER)
+        .expect("-0.41810 24542 8 r")
+        .test(CLEAR, "DEG", ENTER).noerror();
     step("Integrate with expression")
         .test(CLEAR, "1 2 '1/X' 'X' INTEGRATE", ENTER)
         .noerror().expect("0.69314 71805 6")
@@ -11139,11 +11164,11 @@ void tests::symbolic_integration()
     step("Primitive of arc-secant, arc-cosecant, arc-cotangent")
         .test(CLEAR, "'asec(A*X+B)+acsc(X*B+A*(X+1))+acot(C*(X-6))' 'X'",
               LENGTHY(20000), ID_Primitive)
-        .expect("'((A·X+B)·sec⁻¹(A·X+B)-√((A·X+B)²-1))÷A+((X·B+A·(X+1))·csc⁻¹(X·B+A·(X+1))+√((X·B+A·(X+1))²-1))÷(B+A)+(C·(X-6)·cot⁻¹(C·(X-6))+ln((C·(X-6))²+1)÷2)÷C'");
+        .expect("'((A·X+B)·sec⁻¹(A·X+B)-sign(A·X+B)·ln((A·X+B+√((A·X+B)²-1))²)÷2)÷A+((X·B+A·(X+1))·csc⁻¹(X·B+A·(X+1))+sign(X·B+A·(X+1))·ln((X·B+A·(X+1)+√((X·B+A·(X+1))²-1))²)÷2)÷(B+A)+(C·(X-6)·cot⁻¹(C·(X-6))+ln((C·(X-6))²+1)÷2)÷C'");
     step("Primitive of inverse hyperbolic sine, cosine, tangent")
         .test(CLEAR, "'asinh(1-2*X)+acosh(1+3*X)+atanh(4*X-1)' 'X'",
               LENGTHY(20000), ID_Primitive)
-        .expect("'((1-2·X)·sinh⁻¹(1-2·X)-√((1-2·X)²+1))÷2+((3·X+1)·cosh⁻¹(3·X+1)-√((3·X+1)²-1))÷3+((4·X-1)·tan⁻¹(4·X-1)-ln(1-(4·X-1)²)÷2)÷4'");
+        .expect("'((1-2·X)·sinh⁻¹(1-2·X)-√((1-2·X)²+1))÷2+((3·X+1)·cosh⁻¹(3·X+1)-√((3·X+1)²-1))÷3+((4·X-1)·tanh⁻¹(4·X-1)+ln(1-(4·X-1)²)÷2)÷4'");
 
     step("Primitive of log and exp")
         .test(CLEAR, "'ln(A*X+B)+exp(X*C-D)' 'X'",
@@ -11161,7 +11186,7 @@ void tests::symbolic_integration()
     step("Primitive of lnp1 and expm1")
         .test(CLEAR, "'ln1p(A*X+B)+expm1(X*C-D)' 'X'",
               LENGTHY(20000), ID_Primitive)
-        .expect("'((A·X+B-1)·ln1p(A·X+B)-(A·X+B-1))÷A+(expm1(X·C-D)-(X·C-D)+1)÷C'");
+        .expect("'((A·X+B+1)·ln1p(A·X+B)-(A·X+B))÷A+(expm1(X·C-D)-(X·C-D)+1)÷C'");
 
     step("Primitive of square and cube")
         .test(CLEAR, "'sq(A*X+B)+cubed(X*C-D)' 'X'",
@@ -11179,11 +11204,20 @@ void tests::symbolic_integration()
     step("Primitive of 1/(cosh(x)*sinh(x))")
         .test(CLEAR, "'inv(cosh(3*X+2)*sinh(3*X+2))' 'X'",
               LENGTHY(20000), ID_Primitive)
-        .expect("'ln (tan(3·X+2))÷3'");
+        .expect("'ln (abs (tanh(3·X+2)))÷3'");
     step("Primitive of 1/(cosh(x)*sinh(x))")
         .test(CLEAR, "'inv(cosh(3*X+2)*sinh(3*X+2))' 'X'",
               LENGTHY(20000), ID_Primitive)
-        .expect("'ln (tan(3·X+2))÷3'");
+        .expect("'ln (abs (tanh(3·X+2)))÷3'");
+
+    step("Primitive of tanh(x)/cosh(x)")
+        .test(CLEAR, "'tanh(X)/cosh(X)' 'X'", LENGTHY(10000), ID_Primitive)
+        .expect("'-(cosh X)⁻¹'");
+    step("Primitive of 1/√(x²+1)")
+        .test(CLEAR, "'inv(sqrt(sq(X)+1))' 'X'", LENGTHY(10000), ID_Primitive)
+        .expect("'sinh⁻¹ X'")
+        .test(CLEAR, "'inv(sqrt(sq(X))+1)' 'X'", LENGTHY(10000), ID_Primitive)
+        .error("Unknown primitive");
 
     step("Primitive of unknown form")
         .test(CLEAR, "'IP(X)' 'X'", ID_Primitive)
