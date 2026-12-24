@@ -671,12 +671,11 @@ algebraic_p array::determinant() const
                     }
                 }
 #endif // SIMULATOR
-                if ((index - i) & 1)
-                {
-                    neg = !neg;
-                    record(matrix, " Determinant is now %+s",
-                           neg ? "negative" : "positive");
-                }
+
+                // Exchanging two rows always changes the sign
+                neg = !neg;
+                record(matrix, " Determinant is now %+s",
+                       neg ? "negative" : "positive");
             }
 
             // Store value for diagonal row elements
@@ -1626,12 +1625,10 @@ array_p array::invert() const
 
                 dump_matrix("After swapping %u and %u", index, i);
 
-                if ((index - i) & 1)
-                {
-                    neg = !neg;
-                    record(matrix, "Determinant is now %+s",
-                           neg ? "negative" : "positive");
-                }
+                // Exchanging two rows always changes the sign
+                neg = !neg;
+                record(matrix, "Determinant is now %+s",
+                       neg ? "negative" : "positive");
             }
 
             // Fetch 'a', which we now know to be non-zero

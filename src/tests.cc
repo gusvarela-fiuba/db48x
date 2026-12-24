@@ -9024,6 +9024,17 @@ void tests::matrix_functions()
         .test(CLEAR, "[[1 2] [3 4]]", ID_MatrixMenu, ID_ColumnNorm)
         .expect("6");
 
+    step("Determinant when rows must be exchanged")
+        .test(CLEAR, "[[0 1 0][0 0 1][1 0 0]] DET", ENTER)
+        .expect("1")
+        .test(CLEAR, "[[0 0 1][0 1 0][1 0 0]] DET", ENTER)
+        .expect("-1")
+        .test(CLEAR, "[[0 2 1][0 0 3][4 1 1]] DET", ENTER)
+        .expect("24")
+        .test(CLEAR, "[[1 2 3][2 4 1][1 1 1]] DET", ENTER)
+        .expect("-5")
+        .test(CLEAR, "[[0 0 0 2][3 0 0 0][0 5 0 0][0 0 7 0]] DET", ENTER)
+        .expect("-210");
     step("Determinant of 1x1 matrix")
         .test(CLEAR, "[[5]] DET", ENTER)
         .expect("5")
